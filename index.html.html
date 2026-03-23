@@ -1,0 +1,411 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>重庆 3 天 2 晚 · 可视化行程</title>
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://tile.openstreetmap.org">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+:root{
+  --bg:#f5f1e8;
+  --paper:#fbf8f2;
+  --ink:#1f241f;
+  --sub:#5f695f;
+  --green:#556b5d;
+  --green-2:#7b8f82;
+  --gold:#b6915c;
+  --line:rgba(31,36,31,.1);
+  --shadow:0 18px 50px rgba(31,36,31,.08);
+  --radius:24px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:linear-gradient(180deg,#f3efe6 0%,#f8f5ef 45%,#f4f1ea 100%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+a{text-decoration:none;color:inherit}
+img{display:block;max-width:100%}
+.container{width:min(1180px,calc(100vw - 32px));margin:0 auto}
+.hero{padding:48px 0 24px}
+.hero-card{
+  background:
+    radial-gradient(circle at top right, rgba(176,139,115,.18), transparent 28%),
+    linear-gradient(135deg, rgba(125,106,99,.12), rgba(251,248,242,.96) 40%);
+  border:1px solid var(--line);
+  border-radius:36px;
+  box-shadow:var(--shadow);
+  overflow:hidden;
+}
+.hero-inner{padding:38px 34px 28px;display:grid;grid-template-columns:1.2fr .8fr;gap:24px}
+.kicker{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--green);margin-bottom:14px}
+h1{font-size:44px;line-height:1.06;margin:0 0 12px;font-weight:700;letter-spacing:-.02em}
+.hero p{margin:0;color:var(--sub);font-size:16px;line-height:1.8}
+.hero-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-self:end}
+.meta{
+  background:rgba(255,255,255,.7);
+  backdrop-filter: blur(10px);
+  border:1px solid var(--line);
+  border-radius:22px;
+  padding:16px 18px;
+}
+.meta .label{font-size:12px;color:var(--sub);margin-bottom:6px}
+.meta .value{font-size:16px;font-weight:700}
+
+.navbar{position:sticky;top:10px;z-index:30;padding-bottom:8px}
+.navbar .nav{
+  display:flex;gap:10px;flex-wrap:wrap;padding:10px;border-radius:999px;
+  background:rgba(251,248,242,.78);backdrop-filter: blur(12px);
+  border:1px solid rgba(31,36,31,.08);box-shadow:0 8px 30px rgba(31,36,31,.06)
+}
+.nav a{
+  padding:10px 16px;border-radius:999px;font-size:14px;color:var(--sub);transition:.2s ease;
+}
+.nav a:hover{background:rgba(125,106,99,.10);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(125,106,99,.08)}
+
+.day{padding:28px 0 10px}
+.day-head{
+  display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:18px
+}
+.day h2{margin:0;font-size:30px}
+.day .tag{font-size:14px;color:var(--green);padding:8px 12px;border-radius:999px;background:rgba(85,107,93,.08);border:1px solid rgba(85,107,93,.12)}
+.day-sub{color:var(--sub);margin-top:6px;font-size:16px}
+.map-wrap{
+  background:var(--paper);border-radius:28px;border:1px solid var(--line);overflow:hidden;box-shadow:var(--shadow)
+}
+.map-head{
+  display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg, rgba(85,107,93,.06), rgba(255,255,255,.0));
+}
+.map-title{font-weight:700}
+.map-note{color:var(--sub);font-size:13px}
+.map{height:360px}
+.content-grid{display:grid;grid-template-columns:360px 1fr;gap:20px;margin-top:20px}
+.timeline{
+  background:var(--paper);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:18px 18px 6px
+}
+.timeline h3,.places h3{margin:0 0 14px;font-size:18px}
+.t-item{display:grid;grid-template-columns:62px 1fr;gap:12px;padding:14px 8px;border-top:1px dashed rgba(31,36,31,.08)}
+.t-item:first-of-type{border-top:0}
+.t-time{font-weight:700;color:var(--green)}
+.t-title{font-weight:700;margin-bottom:4px}
+.t-desc{color:var(--sub);line-height:1.7;font-size:14px}
+.places{
+  background:transparent;
+}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.card{
+  background:var(--paper);border:1px solid var(--line);border-radius:28px;overflow:hidden;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;min-height:100%
+}
+.card-media{position:relative;aspect-ratio: 16/10;overflow:hidden;background:#e8e3d9}
+.card-media img{width:100%;height:100%;object-fit:cover;transition:transform .45s ease}
+.card:hover .card-media img{transform:scale(1.04)}
+.badge{
+  position:absolute;left:14px;top:14px;padding:8px 12px;border-radius:999px;font-size:12px;
+  background:rgba(251,248,242,.88);backdrop-filter: blur(8px);border:1px solid rgba(31,36,31,.08);
+}
+.card-body{padding:18px 18px 16px;display:flex;flex-direction:column;gap:12px}
+.card-title{font-size:20px;font-weight:700;line-height:1.35}
+.card-short{color:var(--sub);line-height:1.75;font-size:14px}
+.card-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+.btn{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  cursor:pointer;padding:12px 16px;border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.02em;
+  transition:transform .22s ease, box-shadow .22s ease, background .22s ease, border-color .22s ease, color .22s ease;
+  box-shadow:0 10px 24px rgba(70,54,50,.06);
+}
+.btn::after{content:"";position:absolute;inset:1px;border-radius:999px;pointer-events:none}
+.btn-primary{
+  color:#fff;
+  background:linear-gradient(135deg, color-mix(in srgb,var(--green) 92%, #fff 8%), color-mix(in srgb,var(--green) 78%, var(--gold) 22%));
+  border:1px solid color-mix(in srgb,var(--green) 82%, #000 18%);
+}
+.btn-primary::after{border:1px solid rgba(255,255,255,.16)}
+.btn-secondary{
+  color:var(--ink);
+  background:linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.46));
+  border:1px solid rgba(125,106,99,.18);
+  backdrop-filter: blur(8px);
+}
+.btn-secondary::after{border:1px solid rgba(255,255,255,.5)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 16px 30px rgba(70,54,50,.10)}
+.btn-primary:hover{background:linear-gradient(135deg, color-mix(in srgb,var(--green) 88%, #fff 12%), color-mix(in srgb,var(--green) 70%, var(--gold) 30%))}
+.btn-secondary:hover{background:linear-gradient(180deg, rgba(255,255,255,.88), rgba(255,255,255,.62));border-color:rgba(125,106,99,.28)}
+
+.footer{
+  margin:38px 0 50px;background:var(--paper);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:22px;color:var(--sub);line-height:1.85
+}
+.footer strong{color:var(--ink)}
+.small{font-size:13px}
+
+.modal{
+  position:fixed;inset:0;background:rgba(18,22,18,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:18px
+}
+.modal.show{display:flex}
+.modal-panel{
+  width:min(980px,100%);max-height:92vh;overflow:auto;background:var(--paper);border-radius:30px;border:1px solid rgba(255,255,255,.18);box-shadow:0 40px 80px rgba(0,0,0,.22)
+}
+.modal-cover{aspect-ratio:16/8;overflow:hidden;background:#e8e3d9}
+.modal-cover img{width:100%;height:100%;object-fit:cover}
+.modal-content{padding:24px}
+.modal-top{display:flex;justify-content:space-between;gap:16px;align-items:start}
+.modal-title{font-size:34px;line-height:1.15;margin:0}
+.modal-type{margin-top:10px;color:var(--green)}
+.modal-close{background:rgba(85,107,93,.08);border:1px solid rgba(85,107,93,.16);padding:10px 14px;border-radius:14px;cursor:pointer}
+.modal-grid{display:grid;grid-template-columns:1.4fr .8fr;gap:22px;margin-top:18px}
+.modal-text p{margin:0 0 14px;line-height:1.9;color:#364036}
+.info-box{
+  background:rgba(85,107,93,.06);border:1px solid rgba(85,107,93,.12);border-radius:20px;padding:16px
+}
+.info-box h4{margin:0 0 12px;font-size:16px}
+.info-box ul{margin:0;padding-left:18px;color:#364036;line-height:1.9}
+.info-box + .info-box{margin-top:14px}
+.anchor{position:relative;top:-76px}
+
+@media (max-width: 980px){
+  .hero-inner,.content-grid,.modal-grid{grid-template-columns:1fr}
+  .hero-meta{grid-template-columns:1fr}
+}
+@media (max-width: 760px){
+  h1{font-size:34px}
+  .cards{grid-template-columns:1fr}
+  .map{height:300px}
+  .hero{padding-top:20px}
+}
+
+.theme-switcher{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 18px}
+.theme-switcher .label{font-size:13px;color:var(--sub);margin-right:4px}
+.theme-chip{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.72);padding:10px 14px;border-radius:999px;cursor:pointer;font-size:13px;color:var(--ink);transition:.2s ease;box-shadow:0 6px 18px rgba(31,36,31,.04)}
+.theme-chip:hover{transform:translateY(-1px)}
+.theme-chip.active{background:linear-gradient(135deg, color-mix(in srgb,var(--green) 90%, #fff 10%), color-mix(in srgb,var(--green) 78%, var(--gold) 22%));color:#fff;border-color:transparent;box-shadow:0 12px 28px rgba(70,54,50,.12)}
+body.theme-olive{--bg:#f5f1e8;--paper:#fbf8f2;--ink:#1f241f;--sub:#5f695f;--green:#556b5d;--green-2:#7b8f82;--gold:#b6915c;--line:rgba(31,36,31,.1);--shadow:0 18px 50px rgba(31,36,31,.08)}
+body.theme-forest{--bg:#eef2ec;--paper:#f8fbf6;--ink:#182019;--sub:#546255;--green:#3f5f4e;--green-2:#6f8c7a;--gold:#9a8060;--line:rgba(24,32,25,.08);--shadow:0 18px 50px rgba(35,60,45,.09)}
+body.theme-sage{--bg:#f2f3ef;--paper:#fcfcfa;--ink:#202420;--sub:#667066;--green:#6f7f6d;--green-2:#9aa896;--gold:#bba37a;--line:rgba(32,36,32,.08);--shadow:0 18px 50px rgba(60,70,60,.08)}
+body.theme-charcoal{--bg:#eceae6;--paper:#f8f7f4;--ink:#191a1d;--sub:#66686d;--green:#2f4f4a;--green-2:#5f7974;--gold:#9c8460;--line:rgba(25,26,29,.08);--shadow:0 18px 50px rgba(20,24,28,.10)}
+body.theme-rose{--bg:#f5efee;--paper:#fcf8f7;--ink:#231f20;--sub:#736668;--green:#7d6a63;--green-2:#a58c84;--gold:#b08b73;--line:rgba(35,31,32,.08);--shadow:0 18px 50px rgba(70,54,50,.08)}
+body.theme-forest,body.theme-sage,body.theme-charcoal,body.theme-rose,body.theme-olive{background:linear-gradient(180deg,var(--bg) 0%, color-mix(in srgb,var(--paper) 90%, white 10%) 45%, var(--bg) 100%);color:var(--ink)}
+
+</style>
+</head>
+<body class="theme-rose">
+<div class="container">
+  <section class="hero">
+    <div class="hero-card">
+      <div class="hero-inner">
+        <div>
+          <div class="kicker">Chongqing · Weekend Guide</div>
+          <h1>重庆 3 天 2 晚<br>可视化行程</h1>
+          <p>按你最终定稿整理：周五落地就去长滨路吃鱼看夜景，周六走半山崖线、吃老火锅、晚上去奥体看演唱会，周日围绕解放碑一路吃到下午再去机场。每个地点都带地图跳转按钮、可展开详情、拍照建议或主推菜。</p>
+        </div>
+        <div class="hero-meta">
+          <div class="meta"><div class="label">住宿</div><div class="value">麗枫酒店（人民大礼堂店）</div></div>
+          <div class="meta"><div class="label">核心主题</div><div class="value">老店 + 山城步道 + 解放碑慢吃</div></div>
+          <div class="meta"><div class="label">使用提示</div><div class="value">建议联网打开地图与图片</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <div class="theme-switcher">
+    <span class="label">配色选择</span>
+    <button class="theme-chip" data-theme="theme-forest">森林深绿</button>
+    <button class="theme-chip" data-theme="theme-sage">鼠尾草灰绿</button>
+    <button class="theme-chip" data-theme="theme-charcoal">炭灰墨绿</button>
+    <button class="theme-chip" data-theme="theme-rose">暖灰豆沙</button>
+    <button class="theme-chip" data-theme="theme-olive">原版米绿</button>
+  </div>
+
+  <div class="navbar">
+    <div class="nav">
+      <a href="#day1">周五</a>
+      <a href="#day2">周六</a>
+      <a href="#day3">周日</a>
+    </div>
+  </div>
+
+  <main id="app"></main>
+
+  <section class="footer">
+    <strong>使用说明</strong><br>
+    1）每一天都放了地图与路线；2）每个地点都有「地图跳转」按钮，点开可直接导航；3）「详细介绍 / 主推菜 / 拍摄攻略」会弹出更完整的导游式说明。<br>
+    <span class="small">说明：本页为便于分享的离线 HTML，地图与公开网页图片为在线资源，打开时建议保持网络连接；具体营业与交通请以当天导航和店铺实际情况为准。</span>
+  </section>
+</div>
+
+<div id="modal" class="modal" aria-hidden="true">
+  <div class="modal-panel">
+    <div class="modal-cover"><img id="modalImage" src="" alt=""></div>
+    <div class="modal-content">
+      <div class="modal-top">
+        <div>
+          <h3 class="modal-title" id="modalTitle"></h3>
+          <div class="modal-type" id="modalType"></div>
+        </div>
+        <button class="modal-close" onclick="closeModal()">关闭</button>
+      </div>
+      <div class="modal-grid">
+        <div class="modal-text">
+          <p id="modalDetails"></p>
+        </div>
+        <div>
+          <div class="info-box">
+            <h4 id="boxTitle1">亮点</h4>
+            <ul id="modalHighlights"></ul>
+          </div>
+          <div class="info-box">
+            <h4 id="boxTitle2">实用建议</h4>
+            <ul id="modalTips"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+const themeButtons = Array.from(document.querySelectorAll('.theme-chip'));
+function setTheme(theme){
+  document.body.classList.remove('theme-forest','theme-sage','theme-charcoal','theme-rose','theme-olive');
+  document.body.classList.add(theme);
+  themeButtons.forEach(btn=>btn.classList.toggle('active', btn.dataset.theme===theme));
+  try{localStorage.setItem('cq-theme', theme);}catch(e){}
+}
+const savedTheme = (()=>{try{return localStorage.getItem('cq-theme')}catch(e){return null}})() || 'theme-rose';
+themeButtons.forEach(btn=>btn.addEventListener('click',()=>setTheme(btn.dataset.theme)));
+setTheme(savedTheme);
+
+</script>
+<script>
+const tripData = {"title": "重庆 3 天 2 晚 · 可视化行程", "subtitle": "周五到达 · 周六演唱会 · 周日解放碑一路吃到下午", "days": [{"id": "day1", "label": "Day 1 · 周五", "theme": "到达重庆 → 洞子曾老幺鱼庄 → 长滨路夜景", "date": "周五晚", "map_id": "map-day1", "center": [29.5625, 106.579], "route": [[29.5638, 106.5448], [29.556, 106.5758], [29.5638, 106.5878]], "timeline": [{"time": "17:40", "title": "抵达重庆机场", "desc": "落地后直接打车到酒店，先入住、放行李，别把第一晚排太满。"}, {"time": "19:00", "title": "酒店入住", "desc": "麗枫酒店（重庆三峡博物馆人民大礼堂店），位于渝中核心，后面几天往老城、解放碑、奥体都顺。"}, {"time": "20:00", "title": "晚餐 · 洞子曾老幺鱼庄", "desc": "第一晚直接吃重庆老味道，重口、热辣、很开胃。"}, {"time": "21:30", "title": "长滨路 → 朝天门 / 来福士", "desc": "饭后沿江看夜景，拍城市第一印象照，回酒店休息。"}], "places": [{"name": "洞子曾老幺鱼庄（长滨路店）", "type": "restaurant", "coords": [29.556, 106.5758], "map_query": "洞子曾老幺鱼庄 长滨路店 重庆", "image": "https://image.thum.io/get/width/1200/noanimate/https://you.ctrip.com/food/158/350995.html", "short": "开在长滨路防空洞 / 桥洞气质一带的老味鱼庄，重麻重辣，第一晚特别有重庆进入感。", "details": "这家店最有记忆点的不是“精致”，而是重庆老馆子的烟火感：位置在长滨路，带一点洞子馆子的粗粝氛围。适合把它定义成你这趟的“开场菜”——一落地就进入重庆味觉模式。建议重点看邮亭鲫鱼、香辣耗儿鱼、蛋煎糍粑这一类经典搭配。吃法上不建议点太满，给饭后江边散步留一点空间。", "highlights": ["推荐菜：邮亭鲫鱼、香辣耗儿鱼、蛋煎糍粑", "适合第一晚：不用排复杂路线，吃完直接接江景", "氛围关键词：老馆子、重口、烟火气"], "photo_tip": "店内更适合拍“食物特写”和“热气氛围”，不必刻意自拍；真正出片在吃完之后的江边夜景。", "btn2": "主推菜"}, {"name": "长滨路 · 朝天门 · 来福士夜景", "type": "scenic", "coords": [29.5638, 106.5878], "map_query": "重庆来福士 朝天门 重庆", "image": "https://commons.wikimedia.org/wiki/Special:FilePath/%E9%87%8D%E5%BA%86%E6%9C%9D%E5%A4%A9%E9%97%A8%E5%A4%9C%E6%99%AF%20-%20panoramio.jpg", "short": "第一晚最省力也最惊艳的重庆打开方式：江风、两江灯光、来福士天际线，一次看够。", "details": "朝天门是重庆城市发源地与“零公里”地带，来福士则是最具辨识度的现代地标。第一晚不用塞洪崖洞、十八梯等太多点，沿长滨路走到朝天门这条线已经足够。这里适合把重庆的“江、桥、楼、山城立体感”一次看明白：向前是江面和来福士，向后是老城的高差与层叠灯光。", "highlights": ["最佳机位 1：沿江步道拍来福士全景", "最佳机位 2：竖构图收进塔楼和‘水晶连廊’", "最佳机位 3：面向江面拍背影，适合第一晚氛围照"], "photo_tip": "建议夜景模式或低曝光拍人像，避免脸过曝、背景死黑。最稳的构图是‘人占 1/3，江景和塔楼占 2/3’。", "btn2": "拍摄攻略"}]}, {"id": "day2", "label": "Day 2 · 周六", "theme": "杨抄手早餐 → 半山崖线 → 晓宇火锅 → 解放碑过渡 → 奥体演唱会 → 土湾宵夜", "date": "周六全天", "map_id": "map-day2", "center": [29.548, 106.536], "route": [[29.5666, 106.543], [29.5538, 106.5272], [29.5555, 106.5338], [29.5466, 106.5249], [29.5488, 106.5518], [29.5537, 106.5661], [29.5261, 106.514], [29.5462, 106.5079]], "timeline": [{"time": "08:30", "title": "早餐 · 杨抄手（大溪沟店）", "desc": "吃轻一点，别太撑，后面要走半山崖线。"}, {"time": "09:00", "title": "半山崖线徒步开始", "desc": "从佛图关公园南门 / 半山崖线入口进入，走红墙、空中栈道、李子坝机位、鹅岭栈道、鹅岭公园。"}, {"time": "13:15", "title": "午餐 · 渝味晓宇火锅", "desc": "周六正餐定在这顿老火锅，中等量就好。"}, {"time": "14:45", "title": "解放碑 / 十八梯过渡", "desc": "不再安排硬核景点，坐一坐、喝点东西、补水。"}, {"time": "16:30", "title": "出发去奥体中心", "desc": "演唱会日通常更堵，别压太晚。"}, {"time": "演后", "title": "宵夜 · 千里香土鲫鱼（土湾店）", "desc": "看完演唱会再狠狠干一顿，路线也顺。"}], "places": [{"name": "杨抄手（大溪沟店）", "type": "restaurant", "coords": [29.5666, 106.543], "map_query": "杨抄手 大溪沟店 重庆", "image": "https://image.thum.io/get/width/1200/noanimate/https://hk.trip.com/restaurant/china/chongqing/detail/yangchaoshou-11579806/", "short": "周六早餐就近解决，老牌抄手体系，适合轻装上阵。", "details": "早餐不建议追求‘吃到很撑’，因为后面是半山崖线。杨抄手这类店最大的价值是稳：抄手、小面都够重庆，也够快。建议点一份抄手，或者抄手 + 小面两人分食，主要任务是暖胃和垫底。", "highlights": ["早餐关键词：快、稳、热乎", "建议点单：原汤抄手 / 红油抄手 / 一碗小面", "策略：吃 7 分饱，体力留给徒步和火锅"], "photo_tip": "早餐店更适合拍桌面感：红油、汤雾、瓷碗，别把重点放在人像自拍。", "btn2": "早餐建议"}, {"name": "半山崖线 · 佛图关 · 鹅岭公园", "type": "scenic", "coords": [29.5538, 106.5272], "map_query": "佛图关公园南门 重庆", "image": "https://commons.wikimedia.org/wiki/Special:FilePath/%E4%BD%9B%E5%9B%BE%E5%85%B3%E5%85%AC%E5%9B%AD%E4%B8%80%E5%A4%84%E9%98%B2%E7%A9%BA%E6%B4%9E.jpg", "short": "这段是重庆立体感最强的徒步线：坡、桥、城、江、轨道，全都在一条路里。", "details": "这条线的核心不是‘打卡几个点’，而是顺着山体感受重庆的空间层次。你会从佛图关一带进入，走到半悬空的栈道，再不断看到城市建筑、轻轨、江景和高差。整段不算极限徒步，但台阶和坡道不少，舒服的鞋比任何造型都重要。真正的玩法不是冲刺，而是走走停停，把每个视角都看一眼。", "highlights": ["红墙段：拍半身和背影都好看", "空中栈道：适合拍悬空延伸感", "鹅岭栈道：看城市层层叠叠", "鹅岭公园高处：收尾看天际线"], "photo_tip": "红墙适合近景人像；栈道适合广角；高处观景点适合拍城市层次。上午 10 点前后光线更柔，人物会更好看。", "btn2": "导游式介绍"}, {"name": "开往春天的列车 · 李子坝机位", "type": "scenic", "coords": [29.5555, 106.5338], "map_query": "李子坝 轻轨穿楼观景平台 重庆", "image": "https://commons.wikimedia.org/wiki/Special:FilePath/%E6%9D%8E%E5%AD%90%E5%9D%9D%E7%AB%99%E8%BD%BB%E8%BD%A8%E7%A9%BF%E6%A5%BC_0023.png", "short": "重庆辨识度最高的画面之一：列车从楼里穿过，立体城市感一秒成立。", "details": "李子坝不是单纯的‘网红点’，它本身就是重庆地形和轨道系统最经典的说明书。观景时别只拍列车进楼那一瞬，也可以拍列车离开、楼体剖面、轨道和城市背景的关系。真正高级的拍法，是把轻轨、住宅、山城高差一起放进画面里。", "highlights": ["列车进楼前 3–5 秒开始连拍或录视频", "竖构图更能强调‘穿楼’", "拍完别急着走，补一张城市全景更完整"], "photo_tip": "视频比照片更有记忆点；如果拍人像，建议让人站侧面，轻轨作为背景经过。", "btn2": "机位攻略"}, {"name": "鹅岭公园", "type": "scenic", "coords": [29.5466, 106.5249], "map_query": "鹅岭公园 重庆", "image": "https://commons.wikimedia.org/wiki/Special:FilePath/%E9%B9%85%E5%B2%AD%E5%85%AC%E5%9B%AD%20-%20Eling%20Park%20-%202016.03%20-%20panoramio.jpg", "short": "半山崖线的柔和收尾点，适合停下来、吹风、看山城天际线。", "details": "鹅岭公园本身不是‘打卡式’景点，而是能把半山崖线的节奏缓下来。它在渝中半岛高处，视野宽，适合你走完栈道后把心率慢慢放下来。这里更像一个‘观景收尾空间’，不是必须每个角落都逛到，但很适合做行程中的情绪转换。", "highlights": ["更适合散步，不用赶", "高处视角看城市天际线", "拍收尾纪念照很合适"], "photo_tip": "最适合拍‘走完全程后的轻松感’，不要追求太满的背景，留一点天空会更高级。", "btn2": "景点介绍"}, {"name": "渝味晓宇火锅（枇杷山正街店）", "type": "restaurant", "coords": [29.5488, 106.5518], "map_query": "渝味晓宇火锅 枇杷山正街店 重庆", "image": "https://image.thum.io/get/width/1200/noanimate/https://hk.trip.com/restaurant/china/chongqing/detail/restaurant-16954154/", "short": "周六中午的老火锅正餐位，传统重庆火锅路线，够地道，也够稳。", "details": "如果周六只保留一顿真正的大餐，那就应该是这顿。枇杷山正街店更像老重庆火锅应有的样子：环境不靠花哨取胜，重点是底料、锅气和经典菜的稳定发挥。对你这天来说，中午吃比晚上吃更合理，因为晚上要看演唱会。建议控制在中等量，吃到过瘾但不吃到昏沉。", "highlights": ["主推菜：嫩牛肉、毛肚、鲜鹅肠、现炸酥肉、黄喉、苕粉", "最适合放在半山崖线之后，热量和满足感都够", "不建议点太满：晚上还有演唱会和宵夜"], "photo_tip": "最值得拍的是锅面翻滚、红油反光和毛肚下锅瞬间，食物照比环境照更出彩。", "btn2": "主推菜"}, {"name": "十八梯 / 解放碑过渡", "type": "scenic", "coords": [29.5537, 106.5661], "map_query": "十八梯传统风貌区 重庆", "image": "https://commons.wikimedia.org/wiki/Special:FilePath/%E5%8D%81%E5%85%AB%E6%A2%AF.jpg", "short": "下午不再冲景点，把这里当成休息、补水、拍两张老城质感照的过渡区最合适。", "details": "十八梯真正的魅力在于台阶、坡道、层叠屋檐和老城纵深感。你这天下午不需要深逛它，只需要把它当作从‘徒步 + 火锅’进入‘演唱会状态’的缓冲带：找个地方坐坐、买水、喝点饮品、随便拍几张老重庆质感照就够了。解放碑商圈就在附近，补给也方便。", "highlights": ["重点不是逛透，而是过渡", "最佳构图：从高处往下拍台阶", "适合拍老城背影和街巷纵深"], "photo_tip": "别在烈日正中时强拍；斜侧光时台阶更有层次，人物也更立体。", "btn2": "拍摄建议"}, {"name": "重庆奥体中心体育场", "type": "scenic", "coords": [29.5261, 106.514], "map_query": "重庆奥体中心体育场", "image": "https://image.thum.io/get/width/1200/noanimate/https://map.baidu.com/place/d102d555c7c06122873304f6", "short": "周六晚的主事件，建议提前到场，别在进场前安排重餐。", "details": "奥体中心这天不是景点，而是行程重心。建议 16:30 左右从解放碑 / 十八梯出发，演唱会日宁愿早点到，也别卡着时间赶。进场前的任务只有三件：补水、上洗手间、找好座位。", "highlights": ["提前到最重要", "别安排正式晚餐", "小零食 + 水即可"], "photo_tip": "外场适合拍‘到场感’和手环票根照；正式演出拍视频比拍照更留念。", "btn2": "到场建议"}, {"name": "千里香土鲫鱼（土湾店）", "type": "restaurant", "coords": [29.5462, 106.5079], "map_query": "千里香土鲫鱼 土湾店 重庆", "image": "https://image.thum.io/get/width/1200/noanimate/https://m.map.360.cn/m/album/detail/pid%3D0e544e6812d94c23", "short": "演后宵夜的完美答案：热乎、重口、带安慰感，不用再讲究优雅。", "details": "看完演唱会后真正需要的是‘回血’，而不是再吃一次精致饭。土鲫鱼这种锅气足、热度高、带一点辣和鲜的宵夜，非常适合把整天的疲惫收住。这里适合你把一天的情绪全部放松下来：一边回味演唱会，一边狠狠干一顿。", "highlights": ["主推：土鲫鱼、滑肉、魔芋、豆腐花、凉粉", "演后路线顺，不折返", "适合热热闹闹收尾"], "photo_tip": "夜里店里更适合拍热气、锅面和朋友碰杯感，不必追求光线完美。", "btn2": "主推菜"}]}, {"id": "day3", "label": "Day 3 · 周日", "theme": "解放碑一路吃到下午 → 机场", "date": "周日下午返程", "map_id": "map-day3", "center": [29.5595, 106.5715], "route": [[29.5588, 106.5706], [29.5608, 106.5713], [29.5606, 106.5729], [29.5581, 106.5701]], "timeline": [{"time": "09:00", "title": "出发去解放碑", "desc": "今天不赶景点，核心就是慢慢吃。"}, {"time": "09:20", "title": "早餐 · 老麻抄手", "desc": "第一顿别太多，留肚子给后面。"}, {"time": "10:00", "title": "加餐 · 龚大娃豆花面", "desc": "招牌吃一份就够，建议分食。"}, {"time": "10:50", "title": "甜口 · 山城小汤圆", "desc": "一碗收尾，刚刚好。"}, {"time": "11:15", "title": "解放碑 / 八一路慢逛", "desc": "消食、逛街、拍两张城市收尾照。"}, {"time": "12:30", "title": "午餐 · 山城羊肉馆", "desc": "最后一顿正餐，不用太贪多。"}, {"time": "14:30", "title": "出发去机场", "desc": "给周日下午交通留足余量。"}], "places": [{"name": "老麻抄手", "type": "restaurant", "coords": [29.5588, 106.5706], "map_query": "老麻抄手 民生路250号 重庆", "image": "https://image.thum.io/get/width/1200/noanimate/https://hk.trip.com/restaurant/china/chongqing/detail/restaurant-11573562/", "short": "周日第一口重庆味：抄手或面，轻一点最舒服。", "details": "这家非常适合作为解放碑吃喝路线的起手式。它的价值不是‘大餐感’，而是稳稳把胃叫醒。建议只点一份老麻抄手，或者一份面两人分着吃，重点是开胃，而不是吃饱。", "highlights": ["推荐：老麻抄手、干溜豌杂面", "适合作为第一站", "策略：只吃 6–7 分饱"], "photo_tip": "早点去人少，桌面照更干净；红油和白瓷碗很上镜。", "btn2": "主推菜"}, {"name": "龚大娃豆花面（总店）", "type": "restaurant", "coords": [29.5608, 106.5713], "map_query": "龚大娃豆花面 总店 重庆 解放碑", "image": "https://image.thum.io/get/width/1200/noanimate/https://hk.trip.com/moments/poi-city-78803566/", "short": "作为第二顿最合适：招牌特色鲜明，但只吃一小份即可。", "details": "豆花面是很重庆、也很适合‘少量多顿’节奏的存在。它既有面食的满足感，又不会像正式正餐那样拖慢节奏。你这顿只需要‘尝到’，不需要‘吃撑’。", "highlights": ["建议两个人分食一份", "适合插在老麻抄手和小汤圆之间", "把肚子留给后面的羊肉馆"], "photo_tip": "豆花和面体的纹理适合俯拍，别忘了拍一张带桌面环境的小景别。", "btn2": "吃法建议"}, {"name": "山城小汤圆（八一路店）", "type": "restaurant", "coords": [29.5606, 106.5729], "map_query": "山城小汤圆 八一路店 重庆", "image": "https://image.thum.io/get/width/1200/noanimate/https://m.cq.bendibao.com/meishi/40990_2.shtm", "short": "周日甜口位，一碗就够，把上午的味型补完整。", "details": "这家最适合作为周日上午的第三站。前面两家都是偏咸口，这里来一碗小汤圆，节奏会突然变得更舒服。别把它吃成‘甜品局’，一碗经典口味就够了。", "highlights": ["推荐：经典小汤圆", "定位：甜口收尾，不是正餐", "吃完刚好去散步消食"], "photo_tip": "适合拍近景勺子照，热气和汤面反光会很好看。", "btn2": "甜品建议"}, {"name": "解放碑 / 八一路慢逛", "type": "scenic", "coords": [29.5595, 106.572], "map_query": "解放碑步行街 重庆", "image": "https://image.thum.io/get/width/1200/noanimate/https://hk.trip.com/travel-guide/attraction/chongqing/chongqing-food-street-94861", "short": "周日不是景点冲刺日，而是边走边吃的城市收尾日。", "details": "解放碑、八一路、民生路这一小片最适合‘一边消食一边逛’。你不需要再安排景区，只要在这片区域随意走走，看看商圈、补点手信、拍两张城市收尾照就够。真正舒服的节奏，是把旅行最后半天过得松弛一些。", "highlights": ["最佳拍摄：解放碑地标正中轴线", "更适合买点小东西、坐一会", "不建议再硬塞新景点"], "photo_tip": "这里适合拍‘城市收尾照’：人物站在步行街中轴线，背景留足建筑高度。", "btn2": "逛街建议"}, {"name": "山城羊肉馆", "type": "restaurant", "coords": [29.5581, 106.5701], "map_query": "山城羊肉馆 民生路9号 重庆", "image": "https://image.thum.io/get/width/1200/noanimate/https://gs.ctrip.com/html5/you/foods/fooddetail/158/330940.html", "short": "周日最后一顿正餐，老馆子氛围比‘热门新店’更适合旅程收尾。", "details": "把羊肉馆放在最后一顿，是因为它既有老馆子的稳妥感，也有比火锅更适合返程前吃的‘完整正餐感’。建议点 1–2 个招牌，不要贪多，吃完直接去机场最舒服。", "highlights": ["推荐：碗碗羊肉汤、粉蒸羊肉、羊肉米线", "定位：周日正餐收尾", "建议点 1–2 个招牌即可"], "photo_tip": "更适合拍菜和老馆子环境细节，做旅行收官页很有味道。", "btn2": "主推菜"}]}]};
+
+function googleMapLink(query){
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+}
+
+function createPlaceCard(place){
+  const btn2Text = place.btn2 || '详细介绍';
+  return `
+    <article class="card">
+      <div class="card-media">
+        <img loading="lazy" src="${place.image}" alt="${place.name}">
+        <div class="badge">${place.type === 'restaurant' ? '吃饭' : '景点 / 城市片区'}</div>
+      </div>
+      <div class="card-body">
+        <div class="card-title">${place.name}</div>
+        <div class="card-short">${place.short}</div>
+        <div class="card-actions">
+          <a class="btn btn-primary" target="_blank" rel="noopener" href="${googleMapLink(place.map_query)}">地图跳转</a>
+          <button class="btn btn-secondary" onclick='openModal(${JSON.stringify(place).replace(/'/g, "&apos;")})'>${btn2Text}</button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderDay(day){
+  return `
+    <section class="day" id="${day.id}">
+      <div class="anchor" id="${day.id}-anchor"></div>
+      <div class="day-head">
+        <div>
+          <h2>${day.label}</h2>
+          <div class="day-sub">${day.theme}</div>
+        </div>
+        <div class="tag">${day.date}</div>
+      </div>
+
+      <div class="map-wrap">
+        <div class="map-head">
+          <div class="map-title">当日地图 · 路线概览</div>
+          <div class="map-note">可拖动缩放；点标记可直接导航</div>
+        </div>
+        <div id="${day.map_id}" class="map"></div>
+      </div>
+
+      <div class="content-grid">
+        <aside class="timeline">
+          <h3>时间轴</h3>
+          ${day.timeline.map(item => `
+            <div class="t-item">
+              <div class="t-time">${item.time}</div>
+              <div>
+                <div class="t-title">${item.title}</div>
+                <div class="t-desc">${item.desc}</div>
+              </div>
+            </div>
+          `).join('')}
+        </aside>
+        <section class="places">
+          <h3>地点卡片</h3>
+          <div class="cards">
+            ${day.places.map(createPlaceCard).join('')}
+          </div>
+        </section>
+      </div>
+    </section>
+  `;
+}
+
+function initMap(day){
+  const map = L.map(day.map_id, {scrollWheelZoom:false}).setView(day.center, 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+
+  const latlngs = day.route.map(p => [p[0], p[1]]);
+  const line = L.polyline(latlngs, {color:'#556b5d', weight:4, opacity:.85}).addTo(map);
+  map.fitBounds(line.getBounds(), {padding:[24,24]});
+
+  day.places.forEach((place, idx) => {
+    const marker = L.marker(place.coords).addTo(map);
+    const popup = `
+      <div style="font-family:-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;min-width:180px">
+        <div style="font-weight:700;margin-bottom:6px">${place.name}</div>
+        <div style="color:#5f695f;font-size:12px;line-height:1.6;margin-bottom:8px">${place.short}</div>
+        <a href="${googleMapLink(place.map_query)}" target="_blank" rel="noopener" style="color:#556b5d;font-weight:700;text-decoration:none">打开导航 ↗</a>
+      </div>
+    `;
+    marker.bindPopup(popup);
+  });
+}
+
+function openModal(place){
+  const modal = document.getElementById('modal');
+  document.getElementById('modalImage').src = place.image;
+  document.getElementById('modalTitle').textContent = place.name;
+  document.getElementById('modalType').textContent = place.type === 'restaurant' ? '餐馆卡片' : '景点 / 城市片区卡片';
+  document.getElementById('modalDetails').textContent = place.details;
+  document.getElementById('modalHighlights').innerHTML = (place.highlights || []).map(x => `<li>${x}</li>`).join('');
+  document.getElementById('modalTips').innerHTML = `<li>${place.photo_tip || '建议提前看导航与天气。'}</li><li><a href="${googleMapLink(place.map_query)}" target="_blank" rel="noopener">点击这里直接打开地图导航 ↗</a></li>`;
+  modal.classList.add('show');
+  modal.setAttribute('aria-hidden','false');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal(){
+  const modal = document.getElementById('modal');
+  modal.classList.remove('show');
+  modal.setAttribute('aria-hidden','true');
+  document.body.style.overflow = '';
+}
+document.getElementById('modal').addEventListener('click', (e)=>{ if(e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') closeModal(); });
+
+const app = document.getElementById('app');
+app.innerHTML = tripData.days.map(renderDay).join('');
+tripData.days.forEach(initMap);
+
+const themeButtons = Array.from(document.querySelectorAll('.theme-chip'));
+function setTheme(theme){
+  document.body.classList.remove('theme-forest','theme-sage','theme-charcoal','theme-rose','theme-olive');
+  document.body.classList.add(theme);
+  themeButtons.forEach(btn=>btn.classList.toggle('active', btn.dataset.theme===theme));
+  try{localStorage.setItem('cq-theme', theme);}catch(e){}
+}
+const savedTheme = (()=>{try{return localStorage.getItem('cq-theme')}catch(e){return null}})() || 'theme-rose';
+themeButtons.forEach(btn=>btn.addEventListener('click',()=>setTheme(btn.dataset.theme)));
+setTheme(savedTheme);
+
+</script>
+</body>
+</html>
